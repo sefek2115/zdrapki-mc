@@ -2,7 +2,7 @@ package pl.xmasbank.scratch;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
+import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -32,7 +32,7 @@ public final class Cards {
         }
 
         // Zakladka "Swiateczne Zdrapki" w creative - stad admin bierze karty.
-        CreativeModeTab tab = FabricItemGroup.builder()
+        CreativeModeTab tab = FabricCreativeModeTab.builder()
             .title(Component.translatable("itemGroup." + ScratchMod.MOD_ID))
             .icon(() -> new ItemStack(ITEMS.get("mines_exp_10")))
             .displayItems((params, out) -> ITEMS.values().forEach(out::accept))
