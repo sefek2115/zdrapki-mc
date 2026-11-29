@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "scratchcards",
+  "version": "${version}",
+  "name": "Świąteczne Zdrapki",
+  "description": "Zdrapki Miny i Last Road zintegrowane z Świątecznym Bankiem.",
+  "authors": ["Serwer Świąteczny"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["pl.xmasbank.scratch.ScratchMod"],
+    "client": ["pl.xmasbank.scratch.client.ScratchClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.2",
+    "minecraft": "~26.1",
+    "java": ">=25",
+    "fabric-api": "*",
+    "xmasbank": "*"
+  }
+}
