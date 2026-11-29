@@ -1,0 +1,97 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # 1) Jesli wrzuciles pliki "luzem" (bez folderow), ustaw je w strukture Gradle.
+      #    Jesli folder src/ juz istnieje - ten krok nic nie robi.
+      - name: Uloz pliki w strukture projektu
+        shell: bash
+        run: |
+          set -e
+          if [ -d src ]; then echo "src/ istnieje - pomijam"; exit 0; fi
+          R=src/main/resources
+          A=$R/assets/scratchcards
+          mkdir -p libs $A/lang $A/textures/item $A/items $A/models/item
+
+          # jar xmasbank wrzucony luzem -> libs/
+          for j in xmasbank*.jar; do [ -e "$j" ] && mv "$j" libs/; done || true
+
+          # klasy Java wg linii "package": klient -> src/client/java, reszta -> src/main/java
+          for f in *.java; do
+            [ -e "$f" ] || continue
+            [ "$f" = "Sim.java" ] && continue
+            pkg=$(grep -m1 '^package ' "$f" | sed 's/package \(.*\);.*/\1/' | tr . /)
+            case "$f" in
+              ScratchClient.java|ScratchScreen.java) root=src/client/java ;;
+              *) root=src/main/java ;;
+            esac
+            mkdir -p "$root/$pkg"
+            mv "$f" "$root/$pkg/"
+          done
+
+          [ -e fabric.mod.json ] && mv fabric.mod.json $R/
+          [ -e pl_pl.json ] && mv pl_pl.json $A/lang/
+          [ -e en_us.json ] && mv en_us.json $A/lang/
+          for p in mines_cheap mines_exp road_cheap road_exp; do
+            [ -e "$p.png" ] && mv "$p.png" $A/textures/item/
+          done
+
+          # definicje przedmiotow i modeli generujemy (luzem kolidowaly nazwami)
+          for id in mines_cheap_1 mines_cheap_5 mines_cheap_10 mines_cheap_24 mines_exp_1 mines_exp_5 mines_exp_10 mines_exp_24 road_cheap road_exp; do
+            case $id in mines*) t=mines ;; *) t=road ;; esac
+            case $id in *_exp*) tier=exp ;; *) tier=cheap ;; esac
+            echo "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"scratchcards:item/$id\"}}" > $A/items/$id.json
+            echo "{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"scratchcards:item/${t}_${tier}\"}}" > $A/models/item/$id.json
+            rm -f "$id.json"
+          done
+          find src libs -type f | sort
+
+      # 2) Jesli nie ma jara xmasbank w libs/ - zbuduj go z repo ekonomia (dziala dla publicznego repo).
+      - name: Pobierz xmasbank z repo ekonomia
+        if: ${{ hashFiles('libs/*.jar') == '' }}
+        uses: actions/checkout@v4
+        with:
+          repository: sefek2115/ekonomia
+          path: ekonomia
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.2.1
+
+      - name: Zbuduj xmasbank (jesli trzeba)
+        if: ${{ hashFiles('libs/*.jar') == '' }}
+        shell: bash
+        run: |
+          set -e
+          cd ekonomia/xmasbank-projekt
+          gradle build --no-daemon
+          mkdir -p ../../libs
+          for j in build/libs/*.jar; do
+            case "$j" in *-sources.jar|*-dev.jar) ;; *) cp "$j" ../../libs/ ;; esac
+          done
+          ls ../../libs
+
+      - name: Zbuduj zdrapki
+        run: gradle build --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scratchcards-jar
+          path: |
+            build/libs/*.jar
+            !build/libs/*-sources.jar
+            !build/libs/*-dev.jar
